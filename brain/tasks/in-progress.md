@@ -1,0 +1,88 @@
+# In Progress
+
+## Bootstrap StockShift Codebase
+Status: in progress
+
+### Completed In This Pass
+- Copied After Service web/API/dashboard monorepo into `micro-startups/stockshift`.
+- Copied Halaal Cooperative mobile app into `apps/mobile`.
+- Renamed root package and workspace references to `stockshift` / `@stockshift/*`.
+- Assigned ports: website `4090`, dashboard `4091`, API `4092`, mobile Expo `4093`.
+- Scrubbed copied env files and replaced production secrets with placeholders.
+- Configured independent local Postgres in `compose.yaml` on `localhost:55409`.
+- Added `db:start` root script.
+- Replaced Prisma schema with StockShift sales/inventory/offline/closeout/subscription schema.
+- Installed dependencies and updated `bun.lock`.
+- Validated the Prisma schema.
+- Started local Postgres.
+- Ran local `bun run db:migrate`; migration `20260704132751_nit_stockshift_schema` was created and applied.
+- Generated Prisma client output under `packages/db/generated/prisma`.
+- Re-ran `bun run db:generate` successfully after migration.
+- Updated Brain docs with StockShift product, architecture, schema, and tasks.
+- Replaced copied API context, schemas, router, and Hono entrypoint with StockShift domain skeletons.
+- Fixed sync queue JSON handling in the API router and verified `bun --filter @stockshift/api typecheck` passes.
+- Reshaped the copied mobile app user-facing shell for StockShift:
+  - Mock roles now use `sales_rep` and `admin`.
+  - Sales rep UI now presents Today, Sell, Inventory, Closeout, and offline sync concepts.
+  - Admin UI now presents reps, products, reports, closeout review, low-stock alerts, and sync monitoring.
+  - Copied Expo route group/file names are intentionally preserved for this pass.
+- Ran targeted mobile verification: `bun --filter @stockshift/mobile typecheck` passed.
+- Replaced public website first-visible landing, metadata, nav, footer, FAQ, and SEO copy with StockShift sales/inventory positioning.
+- Replaced public landing pricing data so plans use StockShift limits: businesses, reps, products, offline sync, and reporting.
+- Replaced deeper website content while preserving the copied route architecture:
+  - `seo-content.ts` now defines StockShift feature, solution, and guide pages.
+  - Dynamic feature/solution/guide templates now use StockShift labels and CTAs.
+  - Signup, pricing, privacy, terms, customer redirect, and OpenGraph image copy now match StockShift.
+- Switched default production domains in shared URL helpers to the recommended `stockshift.co`, `app.stockshift.co`, and `api.stockshift.co`.
+- Rechecked RDAP on 2026-07-04: `stockshift.co`, `getstockshift.com`, `trystockshift.com`, `usestockshift.com`, and `stockshiftapp.com` returned no registration record; `stockshift.com` and `stockshift.app` are registered.
+- Fixed shared UI ref-boundary issues that blocked website/dashboard typechecks under the copied workspace's React type layout.
+- Replaced active dashboard sidebar pages with StockShift MVP shells for Overview, Sales reps, Products, Sales, Inventory, Billing, and Settings.
+- Reworked dashboard onboarding to create `Business` and `BusinessMembership` records instead of copied workspace/membership records.
+- Removed inherited global sheet/search entry points from the active dashboard shell so old customer/job/follow-up forms no longer drive current type health.
+- Ran targeted verification:
+  - Stale first-visible copy scan passed for active mobile/API/website/dashboard shell files.
+  - Stale copied website copy scan passed for active website app/content files after deeper page replacement.
+  - `bun run db:validate` passed.
+  - `bun --filter @stockshift/api typecheck` passed.
+  - `bun --filter @stockshift/mobile typecheck` passed.
+  - `bun --filter @stockshift/website typecheck` passed.
+  - `bun --filter @stockshift/dashboard typecheck` passed.
+- Added a persisted local mobile sales workflow store for the sales rep app:
+  - Clock-in confirms opening inventory and queues an offline sync item.
+  - Demo half-bag sales decrement local inventory and queue sale sync.
+  - Rebagging converts one full bag into two half bags locally and queues an inventory movement.
+  - Closeout records shift closure and queues admin review sync.
+- Wired the mobile sales rep home/tools and Sell, Inventory, and Closeout screens to the local offline workflow state.
+- Confirmed the corrected database command policy: `bun run db:migrate` is local; `bun run db:push` is production-only after production `DATABASE_URL` is real.
+- Updated root DB scripts to call `packages/db` directly with Bun's `run --cwd` syntax so Prisma migrate/push commands execute from the root package scripts.
+- Archived disconnected copied dashboard sheets/search modules under `apps/dashboard/legacy/after-service-dashboard` and removed the stale sheets exclusion from the active dashboard TypeScript config.
+- Archived the remaining copied dashboard CRUD/table cluster under `apps/dashboard/legacy/after-service-dashboard`, including old customer/job/follow-up/template forms, tables, widgets, stores, hooks, and service-domain helper libs.
+- Reduced `apps/dashboard/tsconfig.json` exclusions back to `node_modules` now that legacy dashboard modules are outside active `src`.
+- Upgraded the persisted mobile offline queue to match the API `sync.queue` contract shape:
+  - Queue items now carry `actionType`, `entityType`, `entityId`, `deviceId`, `idempotencyKey`, and structured `payloadJson`.
+  - Demo clock-in, opening inventory, sale, rebag, and closeout actions now enqueue replayable payloads instead of label-only records.
+  - Added a mobile helper that produces queued sync mutation inputs and a migration path for older local demo queue data.
+- Added a mobile sync replay hook that sends queued/failed local records through the existing tRPC `sync.queue` mutation, marks records as syncing, and records synced, failed, or conflict outcomes locally.
+- Corrected mobile local default ports to StockShift's 409X range: API `4092`, dashboard/web `4091`.
+- Added `x-trpc-source` to API CORS allow headers so the mobile tRPC client header is accepted in browser-backed Expo contexts.
+- Added an API `sync.updateStatus` mutation so mobile replay or admin review can persist synced, failed, or conflict outcomes against a queued item by idempotency key.
+- Updated mobile sync replay to mark server-side sync items as `synced` through `sync.updateStatus` after a successful `sync.queue` upload.
+- Added API sync review support:
+  - `sync.list` now accepts status, conflict status, device id, and limit filters.
+  - Sales reps only see their own sync queue rows.
+  - Owners, admins, and managers can resolve conflicted sync items with `sync.resolveConflict`.
+- Replaced the copied DB dashboard overview query with StockShift sales, inventory, shifts, closeout, product, and sync metrics.
+- Wired the dashboard overview page to render live StockShift metrics for the active business instead of static placeholder numbers.
+- Added a StockShift product catalog DB query for product, unit, and price-history summaries.
+- Wired the dashboard Products page to render live product/unit/latest-price metrics for the active business instead of static rabbit-feed placeholders.
+- Added a StockShift inventory overview DB query for delivery, rebagging, stock-on-hand, movement history, and count variance summaries.
+- Wired the dashboard Inventory page to render live inventory movement and count variance metrics for the active business instead of static placeholder bag counts.
+- Added a StockShift sales reps overview DB query for active reps, open shifts, missed opening counts, closeout review, and sync attention counts.
+- Wired the dashboard Sales reps page to render live membership, shift, and closeout metrics for the active business instead of static rep counts.
+
+### Still In Progress
+- Configure real production `DATABASE_URL` before running production `bun run db:push`.
+- Run production `bun run db:push` only after production credentials are set.
+- Replace the archived dashboard CRUD/table workflows with real StockShift admin data screens after the MVP static dashboard shell is approved.
+- Review website dynamic routes visually before launch and decide whether to keep all generated solution/guide pages or reduce to a smaller launch sitemap.
+- Replace mobile mock auth tokens with real Better Auth mobile sessions so `sync.queue` replay can succeed against protected API routes.

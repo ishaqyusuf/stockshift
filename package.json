@@ -1,0 +1,58 @@
+{
+  "name": "stockshift",
+  "private": true,
+  "packageManager": "bun@1.3.9",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "bun scripts/with-workspace-env.mjs --mode production -- turbo build",
+    "clean": "git clean -xdf node_modules .turbo apps/*/.next apps/*/.turbo packages/*/.turbo",
+    "dev:prepare": "bun run kill:ports",
+    "dev": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --parallel",
+    "dev:api": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --filter=@stockshift/api",
+    "dev:dashboard": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --filter=@stockshift/dashboard",
+    "dev:jobs": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --filter=@stockshift/jobs",
+    "dev:website": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --filter=@stockshift/website",
+    "dev:websites": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --filter=@stockshift/website --filter=@stockshift/dashboard --filter=@stockshift/jobs",
+    "dev:portless": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev:portless --parallel",
+    "dev:website:portless": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev:portless --filter=@stockshift/website",
+    "dev:dashboard:portless": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev:portless --filter=@stockshift/dashboard",
+    "dev:api:portless": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev:portless --filter=@stockshift/api",
+    "dev:websites:portless": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev:portless --filter=@stockshift/website --filter=@stockshift/dashboard --filter=@stockshift/jobs",
+    "db:generate": "turbo -F @stockshift/db db:generate",
+    "db:migrate": "bun run --cwd packages/db db:migrate",
+    "db:push": "bun run --cwd packages/db db:push",
+    "db:validate": "turbo -F @stockshift/db db:validate",
+    "env:prod:export": "bun scripts/prod-env.mjs export",
+    "env:prod:export:apply": "bun scripts/prod-env.mjs export --apply",
+    "env:prod:import": "bun scripts/prod-env.mjs import",
+    "email:test": "bun scripts/with-workspace-env.mjs --mode local -- bun scripts/send-test-email.mjs",
+    "format": "biome format --write .",
+    "jobs": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --parallel --filter=@stockshift/jobs",
+    "jobs:deploy": "bun run --filter @stockshift/jobs deploy",
+    "kill:ports": "bun scripts/with-workspace-env.mjs --mode local -- sh ./scripts/kill-port.sh",
+    "lint": "biome check package.json turbo.json scripts && turbo lint",
+    "smoke:mvp": "bun scripts/smoke-mvp.mjs",
+    "start:dashboard:prod": "bun --cwd apps/dashboard ../../scripts/with-workspace-env.mjs --mode production -- bun run next start -p 4091",
+    "start:website:prod": "bun --cwd apps/website ../../scripts/with-workspace-env.mjs --mode production -- bun run next start -p 4090",
+    "terminal": "bun scripts/terminal.mjs",
+    "typecheck": "turbo typecheck",
+    "dev:mobile": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev --filter=@stockshift/api --filter=@stockshift/mobile",
+    "dev:mobile:portless": "bun run dev:prepare && bun scripts/with-workspace-env.mjs --mode local -- turbo dev:portless --filter=@stockshift/api --filter=@stockshift/mobile",
+    "db:start": "docker compose up -d postgres"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@radix-ui/react-portal": "^1.1.10",
+    "framer-motion": "^12.40.0"
+  }
+}

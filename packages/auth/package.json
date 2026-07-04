@@ -1,0 +1,23 @@
+{
+  "name": "@stockshift/auth",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@stockshift/db": "workspace:*",
+    "@stockshift/utils": "workspace:*",
+    "@better-auth/prisma-adapter": "^1.6.11",
+    "better-auth": "^1.6.11"
+  },
+  "devDependencies": {
+    "@stockshift/tsconfig": "workspace:*",
+    "@types/node": "^25.2.3",
+    "typescript": "^5.9.3"
+  }
+}

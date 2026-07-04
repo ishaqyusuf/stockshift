@@ -1,0 +1,518 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BusinessType {
+  feed_and_animal_supplies
+  grain_and_rice
+  farm_inputs
+  retail_shop
+  food_supply
+  general_inventory
+}
+
+enum UserRole {
+  owner
+  admin
+  manager
+  sales_rep
+}
+
+enum ProductStatus {
+  active
+  archived
+}
+
+enum UnitKind {
+  main
+  derived
+}
+
+enum InventoryMovementType {
+  opening_count
+  delivery
+  rebag_out
+  rebag_in
+  sale
+  adjustment
+  closeout_count
+  transfer_in
+  transfer_out
+}
+
+enum SaleStatus {
+  draft
+  completed
+  voided
+  refunded
+  sync_pending
+}
+
+enum PaymentMethod {
+  cash
+  transfer
+  pos
+  card
+  credit
+  mixed
+  other
+}
+
+enum ShiftStatus {
+  clocked_in
+  opening_pending
+  active
+  closeout_due
+  closed
+}
+
+enum CloseoutStatus {
+  draft
+  submitted
+  approved
+  rejected
+  needs_review
+}
+
+enum SyncItemStatus {
+  queued
+  syncing
+  synced
+  failed
+  conflict
+}
+
+enum ConflictStatus {
+  none
+  pending_admin_review
+  resolved_keep_local
+  resolved_keep_server
+  resolved_manual
+}
+
+enum SubscriptionPlan {
+  starter
+  growth
+  pro
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+}
+
+enum BillingProvider {
+  manual
+  stripe
+  paystack
+}
+
+model User {
+  id              String               @id @default(cuid())
+  email           String               @unique
+  name            String               @default("")
+  emailVerified   Boolean              @default(false)
+  image           String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  accounts        Account[]
+  billingEvents   BillingEvent[]
+  memberships     BusinessMembership[]
+  priceChanges    ProductPrice[]
+  sessions        Session[]
+  shifts          Shift[]
+  subscriptions   Subscription[]
+  syncItems        SyncQueueItem[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([identifier, value])
+}
+
+model Business {
+  id              String               @id @default(cuid())
+  accountSlug     String?
+  name            String
+  slug            String               @unique
+  type            BusinessType         @default(general_inventory)
+  currencyCode    String               @default("NGN")
+  timezone        String               @default("Africa/Lagos")
+  lowStockEnabled Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  closeouts       Closeout[]
+  invites         BusinessInvite[]
+  memberships     BusinessMembership[]
+  movements       InventoryMovement[]
+  products        Product[]
+  sales           Sale[]
+  shifts          Shift[]
+  subscriptions   Subscription[]
+  syncItems       SyncQueueItem[]
+
+  @@index([type])
+}
+
+model BusinessMembership {
+  id         String   @id @default(cuid())
+  businessId String
+  userId     String
+  role       UserRole @default(sales_rep)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+  @@index([userId, isActive])
+}
+
+model BusinessInvite {
+  id         String   @id @default(cuid())
+  businessId String
+  email      String
+  role       UserRole @default(sales_rep)
+  token      String   @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, email])
+}
+
+model Product {
+  id               String              @id @default(cuid())
+  businessId       String
+  name             String
+  sku              String?
+  status           ProductStatus       @default(active)
+  lowStockBaseQty  Decimal?            @db.Decimal(18, 6)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  business         Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  closeoutCounts   CloseoutInventoryCount[]
+  movements        InventoryMovement[]
+  prices           ProductPrice[]
+  saleLines        SaleLine[]
+  shiftCounts      ShiftInventoryCount[]
+  units            ProductUnit[]
+
+  @@unique([businessId, name])
+  @@unique([businessId, sku])
+  @@index([businessId, status])
+}
+
+model ProductUnit {
+  id                   String              @id @default(cuid())
+  productId            String
+  name                 String
+  shortName            String
+  kind                 UnitKind            @default(derived)
+  conversionToBaseUnit Decimal             @db.Decimal(18, 6)
+  isSellable           Boolean             @default(true)
+  sortOrder            Int                 @default(0)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  closeoutCounts       CloseoutInventoryCount[]
+  movements            InventoryMovement[]
+  prices               ProductPrice[]
+  product              Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  saleLines            SaleLine[]
+  shiftCounts          ShiftInventoryCount[]
+
+  @@unique([productId, name])
+  @@index([productId, sortOrder])
+}
+
+model ProductPrice {
+  id                 String      @id @default(cuid())
+  productId          String
+  unitId             String
+  priceMinorUnit     Int
+  currencyCode       String      @default("NGN")
+  effectiveAt        DateTime    @default(now())
+  reason             String?
+  changedByUserId    String?
+  createdAt          DateTime    @default(now())
+  changedBy          User?       @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
+  product            Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  unit               ProductUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([productId, unitId, effectiveAt])
+}
+
+model InventoryMovement {
+  id              String                @id @default(cuid())
+  businessId      String
+  productId       String
+  unitId          String?
+  shiftId         String?
+  saleLineId      String?
+  type            InventoryMovementType
+  quantityUnit    Decimal?              @db.Decimal(18, 6)
+  quantityBase    Decimal               @db.Decimal(18, 6)
+  note            String?
+  sourceLabel     String?
+  referenceType   String?
+  referenceId     String?
+  occurredAt      DateTime              @default(now())
+  createdByUserId String?
+  createdAt       DateTime              @default(now())
+  business        Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  product         Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  saleLine        SaleLine?             @relation(fields: [saleLineId], references: [id], onDelete: SetNull)
+  shift           Shift?                @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  unit            ProductUnit?          @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, occurredAt])
+  @@index([productId, occurredAt])
+  @@index([shiftId])
+}
+
+model Shift {
+  id                  String                 @id @default(cuid())
+  businessId          String
+  salesRepUserId      String
+  status              ShiftStatus            @default(clocked_in)
+  clockedInAt         DateTime               @default(now())
+  openingConfirmedAt  DateTime?
+  closeoutDueAt       DateTime?
+  clockedOutAt        DateTime?
+  deviceId            String?
+  openingNote         String?
+  closeoutNote        String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  business            Business               @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  closeout            Closeout?
+  inventoryMovements  InventoryMovement[]
+  openingCounts       ShiftInventoryCount[]
+  sales               Sale[]
+  salesRep            User                   @relation(fields: [salesRepUserId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+  @@index([salesRepUserId, clockedInAt])
+}
+
+model ShiftInventoryCount {
+  id              String      @id @default(cuid())
+  shiftId         String
+  productId       String
+  unitId          String
+  expectedQtyUnit Decimal     @db.Decimal(18, 6)
+  actualQtyUnit   Decimal     @db.Decimal(18, 6)
+  varianceQtyUnit Decimal     @db.Decimal(18, 6)
+  note            String?
+  countedAt       DateTime    @default(now())
+  product         Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  shift           Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  unit            ProductUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([shiftId, productId, unitId])
+}
+
+model Sale {
+  id                  String        @id @default(cuid())
+  businessId          String
+  shiftId             String?
+  salesRepUserId      String?
+  receiptNumber       String
+  status              SaleStatus    @default(completed)
+  paymentMethod       PaymentMethod @default(cash)
+  customerName        String?
+  customerPhone       String?
+  subtotalMinorUnit   Int
+  discountMinorUnit   Int           @default(0)
+  totalMinorUnit      Int
+  currencyCode        String        @default("NGN")
+  soldAt              DateTime      @default(now())
+  offlineCreatedAt    DateTime?
+  syncedAt            DateTime?
+  voidedAt            DateTime?
+  note                String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  business            Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  lines               SaleLine[]
+  payments            SalePayment[]
+  shift               Shift?        @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, receiptNumber])
+  @@index([businessId, soldAt])
+  @@index([shiftId, soldAt])
+}
+
+model SaleLine {
+  id                 String              @id @default(cuid())
+  saleId             String
+  productId          String
+  unitId             String
+  quantityUnit       Decimal             @db.Decimal(18, 6)
+  quantityBase       Decimal             @db.Decimal(18, 6)
+  unitPriceMinorUnit Int
+  lineTotalMinorUnit Int
+  createdAt          DateTime            @default(now())
+  inventoryMovements InventoryMovement[]
+  product            Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sale               Sale                @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  unit               ProductUnit         @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([productId])
+  @@index([unitId])
+}
+
+model SalePayment {
+  id              String        @id @default(cuid())
+  saleId          String
+  method          PaymentMethod
+  amountMinorUnit Int
+  reference       String?
+  receivedAt      DateTime      @default(now())
+  sale            Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+}
+
+model Closeout {
+  id                    String                   @id @default(cuid())
+  businessId            String
+  shiftId               String                   @unique
+  status                CloseoutStatus           @default(draft)
+  expectedCashMinorUnit Int
+  confirmedCashMinorUnit Int
+  expectedTotalMinorUnit Int
+  confirmedTotalMinorUnit Int
+  varianceMinorUnit     Int
+  submittedAt           DateTime?
+  reviewedAt            DateTime?
+  reviewedByUserId      String?
+  note                  String?
+  adminNote             String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  business              Business                 @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  inventoryCounts       CloseoutInventoryCount[]
+  shift                 Shift                    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+}
+
+model CloseoutInventoryCount {
+  id              String      @id @default(cuid())
+  closeoutId      String
+  productId       String
+  unitId          String
+  expectedQtyUnit Decimal     @db.Decimal(18, 6)
+  actualQtyUnit   Decimal     @db.Decimal(18, 6)
+  varianceQtyUnit Decimal     @db.Decimal(18, 6)
+  note            String?
+  countedAt       DateTime    @default(now())
+  closeout        Closeout    @relation(fields: [closeoutId], references: [id], onDelete: Cascade)
+  product         Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  unit            ProductUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([closeoutId, productId, unitId])
+}
+
+model SyncQueueItem {
+  id                String         @id @default(cuid())
+  businessId        String
+  userId            String?
+  deviceId          String?
+  actionType        String
+  entityType        String
+  entityId          String?
+  idempotencyKey    String         @unique
+  payloadJson       Json
+  status            SyncItemStatus @default(queued)
+  conflictStatus    ConflictStatus @default(none)
+  errorMessage      String?
+  queuedAt          DateTime       @default(now())
+  lastAttemptAt     DateTime?
+  syncedAt          DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  business          Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user              User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, status])
+  @@index([deviceId, queuedAt])
+}
+
+model Subscription {
+  id                    String             @id @default(cuid())
+  businessId            String?
+  accountOwnerUserId    String
+  plan                  SubscriptionPlan   @default(starter)
+  status                SubscriptionStatus @default(trialing)
+  provider              BillingProvider    @default(manual)
+  providerCustomerId    String?
+  providerSubscriptionId String?
+  trialEndsAt           DateTime?
+  currentPeriodEndsAt   DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  accountOwner          User               @relation(fields: [accountOwnerUserId], references: [id], onDelete: Cascade)
+  business              Business?          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([accountOwnerUserId, status])
+  @@index([businessId])
+}
+
+model BillingEvent {
+  id              String          @id @default(cuid())
+  accountOwnerId  String?
+  provider        BillingProvider @default(manual)
+  eventType       String
+  providerEventId String?         @unique
+  payloadJson     Json
+  processedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  accountOwner    User?           @relation(fields: [accountOwnerId], references: [id], onDelete: SetNull)
+}

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: stockshift-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stockshift
+      POSTGRES_USER: stockshift
+      POSTGRES_PASSWORD: stockshift
+    ports:
+      - "55409:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockshift -d stockshift"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - stockshift-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  stockshift-postgres-data:
